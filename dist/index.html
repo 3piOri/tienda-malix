@@ -12,6 +12,14 @@
     <link rel="stylesheet" crossorigin href="./assets/index-9n1wRVLf.css">
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"></div>
+    <script>
+      if (
+        window.location.hostname.endsWith('.github.io') &&
+        document.querySelector('script[type="module"][src="/src/main.jsx"]')
+      ) {
+        window.location.replace(new URL('./dist/', window.location.href).href);
+      }
+    </script>
   </body>
 </html>
