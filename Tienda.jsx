@@ -748,27 +748,28 @@ const CATALOG_PRODUCTS = [
   }
 ];
 
+const productPhotoPath = (filename) => `${import.meta.env.BASE_URL}${filename}`;
 const REAL_PRODUCT_PHOTOS = {
-  C0700: '/C0700-real-photo.png',
-  C0300: '/C0300-real-photo.png',
-  D0304: '/D0304-real-photo.png',
-  C0250: '/C0250-real-photo.png',
-  'C0250-NEON': '/C0250-real-photo.png',
-  J0300: '/J0300-real-photo.png',
-  N0300: '/N0300-real-photo.png',
-  B0300: '/B0300-real-photo.png',
-  C0306: '/C0306-real-photo.png',
-  C0356: '/C0356-real-photo.png',
-  C0304: '/C0304-real-photo.png',
-  C0354: '/C0354-real-photo.png',
-  6400: '/6400-real-photo.png',
-  '6400D': '/6400D-real-photo.png',
-  D0250: '/D0250-real-photo.png',
-  'D0250-NEON': '/D0250-real-photo.png',
-  D0300: '/D0300-real-photo.png',
-  D0306: '/D0306-real-photo.png',
-  D0356: '/D0356-real-photo.png',
-  C0701: '/C0701-real-photo.png'
+  C0700: productPhotoPath('C0700-real-photo.png'),
+  C0300: productPhotoPath('C0300-real-photo.png'),
+  D0304: productPhotoPath('D0304-real-photo.png'),
+  C0250: productPhotoPath('C0250-real-photo.png'),
+  'C0250-NEON': productPhotoPath('C0250-real-photo.png'),
+  J0300: productPhotoPath('J0300-real-photo.png'),
+  N0300: productPhotoPath('N0300-real-photo.png'),
+  B0300: productPhotoPath('B0300-real-photo.png'),
+  C0306: productPhotoPath('C0306-real-photo.png'),
+  C0356: productPhotoPath('C0356-real-photo.png'),
+  C0304: productPhotoPath('C0304-real-photo.png'),
+  C0354: productPhotoPath('C0354-real-photo.png'),
+  6400: productPhotoPath('6400-real-photo.png'),
+  '6400D': productPhotoPath('6400D-real-photo.png'),
+  D0250: productPhotoPath('D0250-real-photo.png'),
+  'D0250-NEON': productPhotoPath('D0250-real-photo.png'),
+  D0300: productPhotoPath('D0300-real-photo.png'),
+  D0306: productPhotoPath('D0306-real-photo.png'),
+  D0356: productPhotoPath('D0356-real-photo.png'),
+  C0701: productPhotoPath('C0701-real-photo.png')
 };
 
 const DELIVERY_SERVICES = [
