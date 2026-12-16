@@ -14,7 +14,10 @@
   <body>
     <div id="root"></div>
     <script>
-      if (window.location.hostname.endsWith('.github.io')) {
+      if (
+        window.location.hostname.endsWith('.github.io') &&
+        !window.location.pathname.endsWith('/dist/')
+      ) {
         window.location.replace(new URL('./dist/', window.location.href).href);
       }
     </script>
