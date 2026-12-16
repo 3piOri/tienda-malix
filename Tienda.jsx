@@ -2647,7 +2647,7 @@ export default function App() {
           HEADER / BARRA SUPERIOR CON IDENTIDAD EL PERRO MALIX
          ==================================================================== */}
       <header className="sticky top-0 z-[100] bg-white/95 backdrop-blur-xl border-b border-[#626A27]/20 shadow-[0_8px_30px_rgba(30,32,25,0.08)]">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
+        <div className="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-12 h-20 flex items-center justify-between">
           <button
             onClick={() => {
               setActiveView('store');
