@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import logo2026 from './Logo 2026.png';
+import { createClient } from '@supabase/supabase-js';
 import {
   Upload,
   Type,
@@ -81,6 +82,85 @@ try {
 }
 
 const appId = typeof __app_id !== 'undefined' ? __app_id : 'el-perro-malix-store';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabase =
+  supabaseUrl && supabaseAnonKey
+    ? createClient(supabaseUrl, supabaseAnonKey)
+    : null;
+
+async function supabaseGetSettings() {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('store_settings')
+    .select('key,value');
+  if (error) throw error;
+  return (data || []).reduce((settings, row) => {
+    settings[row.key] = row.value;
+    return settings;
+  }, {});
+}
+
+async function supabaseSaveSetting(key, value) {
+  if (!supabase) return false;
+  const { error } = await supabase
+    .from('store_settings')
+    .upsert({ key, value }, { onConflict: 'key' });
+  if (error) throw error;
+  return true;
+}
+
+async function supabaseGetOrders() {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('orders')
+    .select('order_data')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data || []).map((row) => row.order_data);
+}
+
+async function supabaseSaveOrder(order) {
+  if (!supabase) return false;
+  const { error } = await supabase
+    .from('orders')
+    .upsert({
+      id: order.id,
+      status: order.status,
+      created_at: order.createdAt,
+      order_data: order
+    }, { onConflict: 'id' });
+  if (error) throw error;
+  return true;
+}
+
+async function supabaseUpdateOrderStatus(orderId, status) {
+  if (!supabase) return false;
+  const { data: existing, error: readError } = await supabase
+    .from('orders')
+    .select('order_data')
+    .eq('id', orderId)
+    .single();
+  if (readError) throw readError;
+  const orderData = { ...existing.order_data, status };
+  const { error } = await supabase
+    .from('orders')
+    .update({ status, order_data: orderData })
+    .eq('id', orderId);
+  if (error) throw error;
+  return true;
+}
+
+async function supabaseDeleteOrder(orderId) {
+  if (!supabase) return false;
+  const { error } = await supabase
+    .from('orders')
+    .delete()
+    .eq('id', orderId);
+  if (error) throw error;
+  return true;
+}
 
 // Helper IndexedDB para almacenar imágenes en alta resolución sin límite de 5MB de localStorage
 const IDB_NAME = 'ElPerroMalixDB';
@@ -1615,6 +1695,8 @@ export default function App() {
   useEffect(() => {
     let unsubOrders = null;
     let unsubSettings = null;
+    let supabaseOrdersChannel = null;
+    let supabaseSettingsChannel = null;
 
     const loadLocalData = async () => {
       try {
@@ -1637,6 +1719,80 @@ export default function App() {
     };
 
     loadLocalData();
+
+    const loadSupabaseData = async () => {
+      if (!supabase) return;
+      try {
+        const settings = await supabaseGetSettings();
+        if (settings?.basePrices) {
+          setBasePrices((prev) => ({ ...prev, ...settings.basePrices }));
+          await idbSaveSetting('basePrices', settings.basePrices);
+        }
+        if (settings?.storeConfig) {
+          setStoreConfig((prev) => ({ ...prev, ...settings.storeConfig }));
+          await idbSaveSetting('storeConfig', settings.storeConfig);
+        }
+
+        if (!settings?.basePrices) {
+          const localPrices = await idbGetSetting('basePrices');
+          if (localPrices) await supabaseSaveSetting('basePrices', localPrices);
+        }
+        if (!settings?.storeConfig) {
+          const localConfig = await idbGetSetting('storeConfig');
+          if (localConfig) await supabaseSaveSetting('storeConfig', localConfig);
+        }
+
+        const localOrders = await idbGetAllOrders();
+        for (const localOrder of localOrders) {
+          await supabaseSaveOrder(localOrder);
+        }
+
+        const cloudOrders = await supabaseGetOrders();
+        if (cloudOrders) {
+          setOrders(cloudOrders);
+          setDbStatus('Supabase Activa');
+        }
+      } catch (error) {
+        console.warn('Supabase no disponible; usando datos locales:', error);
+      }
+    };
+
+    loadSupabaseData();
+
+    if (supabase) {
+      supabaseSettingsChannel = supabase
+        .channel('store-settings-live')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'store_settings' },
+          async () => {
+            try {
+              const settings = await supabaseGetSettings();
+              if (settings?.basePrices) setBasePrices((prev) => ({ ...prev, ...settings.basePrices }));
+              if (settings?.storeConfig) setStoreConfig((prev) => ({ ...prev, ...settings.storeConfig }));
+            } catch (error) {
+              console.warn('No se pudo sincronizar configuración desde Supabase:', error);
+            }
+          }
+        )
+        .subscribe();
+
+      supabaseOrdersChannel = supabase
+        .channel('orders-live')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'orders' },
+          async () => {
+            try {
+              const cloudOrders = await supabaseGetOrders();
+              if (cloudOrders) setOrders(cloudOrders);
+            } catch (error) {
+              console.warn('No se pudieron sincronizar pedidos desde Supabase:', error);
+            }
+          }
+        )
+        .subscribe();
+    }
 
     if (hasFirebase && db && fbUser) {
       setDbStatus('Nube + Local Activa');
@@ -1673,6 +1829,8 @@ export default function App() {
     return () => {
       if (unsubOrders) unsubOrders();
       if (unsubSettings) unsubSettings();
+      if (supabaseOrdersChannel) supabase.removeChannel(supabaseOrdersChannel);
+      if (supabaseSettingsChannel) supabase.removeChannel(supabaseSettingsChannel);
     };
   }, [fbUser]);
 
@@ -2426,7 +2584,17 @@ export default function App() {
       // 1. Guardar siempre en IndexedDB local (soporta imágenes pesadas en alta resolución)
       await idbSaveOrder(orderRecord);
 
-      // 2. Si Firestore está activo, sincronizar metadatos (si el documento pesa < 900KB se guarda completo)
+      // 2. Sincronizar el pedido con Supabase
+      if (supabase) {
+        try {
+          await supabaseSaveOrder(orderRecord);
+          setDbStatus('Supabase Activa');
+        } catch (supabaseError) {
+          console.warn('Pedido guardado localmente; Supabase no disponible:', supabaseError);
+        }
+      }
+
+      // 3. Compatibilidad temporal con Firestore
       if (hasFirebase && db && fbUser) {
         try {
           const payloadSize = JSON.stringify(orderRecord).length;
@@ -2525,6 +2693,16 @@ export default function App() {
   const handleSaveAdminPrices = async () => {
     setBasePrices({ ...draftPrices });
     await idbSaveSetting('basePrices', draftPrices);
+    if (supabase) {
+      try {
+        await supabaseSaveSetting('basePrices', draftPrices);
+        setDbStatus('Supabase Activa');
+      } catch (error) {
+        console.warn('Precios guardados localmente; Supabase no disponible:', error);
+        showNotification('Los precios se guardaron localmente, pero no pudieron sincronizarse.', 'error');
+        return;
+      }
+    }
     if (hasFirebase && db && fbUser) {
       try {
         await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'malix_settings', 'prices'), draftPrices);
@@ -2546,7 +2724,14 @@ export default function App() {
 
   const handleRefreshAdminPrices = async () => {
     try {
-      const savedPrices = await idbGetSetting('basePrices');
+      let savedPrices = null;
+      if (supabase) {
+        const settings = await supabaseGetSettings();
+        savedPrices = settings?.basePrices || null;
+      }
+      if (!savedPrices) {
+        savedPrices = await idbGetSetting('basePrices');
+      }
       if (savedPrices) {
         setBasePrices((prev) => ({ ...prev, ...savedPrices }));
         setDraftPrices({ ...basePrices, ...savedPrices });
@@ -2569,6 +2754,16 @@ export default function App() {
     e.preventDefault();
     setStoreConfig({ ...draftConfig });
     await idbSaveSetting('storeConfig', draftConfig);
+    if (supabase) {
+      try {
+        await supabaseSaveSetting('storeConfig', draftConfig);
+        setDbStatus('Supabase Activa');
+      } catch (error) {
+        console.warn('Configuración guardada localmente; Supabase no disponible:', error);
+        showNotification('La configuración se guardó localmente, pero no pudo sincronizarse.', 'error');
+        return;
+      }
+    }
     if (hasFirebase && db && fbUser) {
       try {
         await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'malix_settings', 'config'), draftConfig);
@@ -2588,6 +2783,13 @@ export default function App() {
       if (selectedOrderDetail?.id === orderId) {
         setSelectedOrderDetail(target);
       }
+      if (supabase) {
+        try {
+          await supabaseUpdateOrderStatus(orderId, newStatus);
+        } catch (error) {
+          console.warn('Estado guardado localmente; Supabase no disponible:', error);
+        }
+      }
       if (hasFirebase && db && fbUser) {
         try {
           await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'malix_orders', orderId), {
@@ -2604,6 +2806,13 @@ export default function App() {
   const handleDeleteOrder = async (orderId) => {
     setOrders((prev) => prev.filter((o) => o.id !== orderId));
     await idbDeleteOrder(orderId);
+    if (supabase) {
+      try {
+        await supabaseDeleteOrder(orderId);
+      } catch (error) {
+        console.warn('Pedido eliminado localmente; Supabase no disponible:', error);
+      }
+    }
     if (selectedOrderDetail?.id === orderId) {
       setSelectedOrderDetail(null);
     }

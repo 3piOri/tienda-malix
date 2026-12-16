@@ -9,6 +9,7 @@
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "firebase": "^13.5.0",
     "lucide-react": "^0.468.0",
     "react": "^19.1.1",
