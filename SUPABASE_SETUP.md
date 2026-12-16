@@ -80,11 +80,11 @@ La clave `anon` se usa en el frontend y no es una credencial de administrador. E
 
 - Solo usuarios autenticados pueden leer o escribir `store_settings`.
 - Solo usuarios autenticados pueden leer, actualizar o eliminar pedidos.
-- Visitantes pueden insertar pedidos.
+- Visitantes pueden insertar pedidos y leer `public_prices` y `public_store_info`.
 
 Las políticas distinguen entre usuarios autenticados y visitantes, no entre roles de administrador. Por eso, desactiva el registro público y crea únicamente cuentas de confianza en **Authentication > Users**.
 
-Como `store_settings` no es legible por visitantes, la tienda pública no puede cargar desde Supabase los precios/configuración guardados allí. Usará los valores predeterminados del catálogo o los datos locales disponibles. Para publicar precios editables sin exponer la configuración administrativa, necesitarías una tabla o vista pública separada que contenga solo los datos que la tienda debe mostrar.
+La tienda pública consulta únicamente `public_prices` (`model`, `public_price`, `xxl_price`) y `public_store_info` (`id = 1`, `whatsapp_number`). El `supabase/schema.sql` base no crea estas tablas: ejecuta también el script que las crea, les da lectura RLS a `anon` y configura el trigger. `store_settings` permanece privada. Después de guardar precios o configuración en Admin, el trigger debe actualizar estas tablas públicas.
 
 ## 8. Verificación
 

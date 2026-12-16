@@ -102,6 +102,36 @@ async function supabaseGetSettings() {
   }, {});
 }
 
+async function supabaseGetPublicStoreData() {
+  if (!supabase) return null;
+
+  const [pricesResult, storeInfoResult] = await Promise.all([
+    supabase.from('public_prices').select('model,public_price,xxl_price'),
+    supabase
+      .from('public_store_info')
+      .select('whatsapp_number')
+      .eq('id', 1)
+      .maybeSingle()
+  ]);
+  if (pricesResult.error) throw pricesResult.error;
+  if (storeInfoResult.error) throw storeInfoResult.error;
+
+  const prices = mapPublicPricesToProducts(pricesResult.data || []);
+  const missingModels = CATALOG_PRODUCTS
+    .filter((product) => !prices[product.id])
+    .map((product) => product.model);
+  if (missingModels.length > 0) {
+    throw new Error(`Faltan precios públicos para los modelos: ${missingModels.join(', ')}`);
+  }
+
+  const whatsappNumber = String(storeInfoResult.data?.whatsapp_number || '').trim();
+  if (whatsappNumber.replace(/\D/g, '').length < 10) {
+    throw new Error('El número de WhatsApp público debe tener al menos 10 dígitos.');
+  }
+
+  return { prices, whatsappNumber };
+}
+
 async function supabaseSaveSetting(key, value) {
   if (!supabase) return false;
   const { error } = await supabase
@@ -875,6 +905,35 @@ const DELIVERY_SERVICES = [
 ];
 
 // Paleta exacta de 33 colores estándar como en la imagen de referencia + 4 tonos neón
+function normalizeProductModel(model) {
+  return String(model || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+function mapPublicPricesToProducts(rows) {
+  const productsByModel = new Map();
+  CATALOG_PRODUCTS.forEach((product) => {
+    productsByModel.set(normalizeProductModel(product.model), product);
+    productsByModel.set(normalizeProductModel(product.id), product);
+  });
+
+  return rows.reduce((prices, row) => {
+    const product = productsByModel.get(normalizeProductModel(row.model));
+    const publicPrice = Number(row.public_price);
+    const xxlPrice = row.xxl_price == null ? null : Number(row.xxl_price);
+    if (!product || !Number.isFinite(publicPrice) || publicPrice <= 0) return prices;
+
+    prices[product.id] = {
+      publicPrice,
+      xxlPrice: Number.isFinite(xxlPrice) && xxlPrice >= publicPrice ? xxlPrice : null
+    };
+    return prices;
+  }, {});
+}
+
 const STANDARD_COLORS = [
   { id: 'blanco', name: 'Blanco', hex: '#FFFFFF', isLight: true },
   { id: 'negro', name: 'Negro', hex: '#1B1C1E', isLight: false },
@@ -1501,6 +1560,12 @@ export default function App() {
     markupPercent: 25,
     xxlExtra: 20
   });
+  const [publicPrices, setPublicPrices] = useState({});
+  const [publicWhatsappNumber, setPublicWhatsappNumber] = useState('');
+  const [isPublicStoreDataLoading, setIsPublicStoreDataLoading] = useState(Boolean(supabase));
+  const [publicStoreDataError, setPublicStoreDataError] = useState(false);
+  const effectiveWhatsappNumber =
+    publicWhatsappNumber || storeConfig.whatsappNumber || '9991234567';
 
   // --- Lista de precios base editable por modelo (Admin) ---
   const [basePrices, setBasePrices] = useState(() => {
@@ -1685,6 +1750,39 @@ export default function App() {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
   };
+
+  const loadPublicStoreData = async () => {
+    if (!supabase) {
+      setIsPublicStoreDataLoading(false);
+      setPublicStoreDataError(false);
+      return true;
+    }
+
+    setIsPublicStoreDataLoading(true);
+    setPublicStoreDataError(false);
+    try {
+      const publicData = await supabaseGetPublicStoreData();
+      if (publicData) {
+        setPublicPrices(publicData.prices);
+        setPublicWhatsappNumber(publicData.whatsappNumber);
+      }
+      return true;
+    } catch (error) {
+      console.error('Error cargando precios e información públicos desde Supabase:', error);
+      setPublicStoreDataError(true);
+      showNotification(
+        'No se pudieron cargar los precios o el WhatsApp públicos. Revisa las políticas de lectura de public_prices y public_store_info.',
+        'error'
+      );
+      return false;
+    } finally {
+      setIsPublicStoreDataLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadPublicStoreData();
+  }, []);
 
   // ==========================================================================
   // 6. SINCRONIZACIÓN DE BASE DE DATOS (FIRESTORE + INDEXEDDB FALLBACK)
@@ -1944,10 +2042,18 @@ export default function App() {
   const pricing = useMemo(() => {
     const base = Number(basePrices[selectedProduct.id] ?? selectedProduct.defaultBasePrice);
     const markupMultiplier = 1 + Number(storeConfig.markupPercent || 25) / 100;
-    const publicUnitBase = Math.round(base * markupMultiplier);
+    const publishedPrice = publicPrices[selectedProduct.id];
+    const publicUnitBase = publishedPrice?.publicPrice ?? Math.round(base * markupMultiplier);
     const isXXL = selectedSize.toUpperCase().includes('XXL') || selectedSize.toUpperCase().includes('2XL');
-    const xxlSurcharge = isXXL ? Number(storeConfig.xxlExtra || 20) : 0;
-    const finalUnitPrice = publicUnitBase + xxlSurcharge;
+    const hasPublishedXXLPrice =
+      publishedPrice?.xxlPrice != null && Number.isFinite(publishedPrice.xxlPrice);
+    const xxlSurcharge = isXXL
+      ? hasPublishedXXLPrice
+        ? publishedPrice.xxlPrice - publicUnitBase
+        : Number(storeConfig.xxlExtra || 20)
+      : 0;
+    const finalUnitPrice =
+      isXXL && hasPublishedXXLPrice ? publishedPrice.xxlPrice : publicUnitBase + xxlSurcharge;
     const total = finalUnitPrice * quantity;
 
     return {
@@ -1958,7 +2064,7 @@ export default function App() {
       finalUnitPrice,
       total
     };
-  }, [basePrices, selectedProduct, storeConfig, selectedSize, quantity]);
+  }, [basePrices, publicPrices, selectedProduct, storeConfig, selectedSize, quantity]);
 
   const imageWidthCm = (imgTransform.scale / 100) * selectedProduct.printRatio.w;
   const imageHeightCm =
@@ -2444,6 +2550,11 @@ export default function App() {
   // 10. CONFIRMACIÓN DE PEDIDO (GUARDAR EN BD + ABRIR WHATSAPP)
   // ==========================================================================
   const handleAddCurrentItem = async () => {
+    if (supabase && (isPublicStoreDataLoading || publicStoreDataError)) {
+      showNotification('Espera a que se carguen los precios públicos antes de crear el pedido.', 'error');
+      return false;
+    }
+
     const hasExtraText = extraTextLayers.some((layer) => layer.text.trim());
     if (!uploadedImage && !customText.trim() && !hasExtraText) {
       showNotification('Sube una imagen o agrega un texto antes de añadir la prenda.', 'error');
@@ -2534,6 +2645,11 @@ export default function App() {
   };
 
   const handleOpenCheckout = async () => {
+    if (supabase && (isPublicStoreDataLoading || publicStoreDataError)) {
+      showNotification('No es posible continuar hasta cargar los precios públicos.', 'error');
+      return;
+    }
+
     if (cartItems.length === 0) {
       const hasExtraText = extraTextLayers.some((layer) => layer.text.trim());
       if (!uploadedImage && !customText.trim() && !hasExtraText) {
@@ -2550,6 +2666,11 @@ export default function App() {
 
   const handleConfirmOrderAndWhatsApp = async (e) => {
     e.preventDefault();
+    if (supabase && (isPublicStoreDataLoading || publicStoreDataError)) {
+      showNotification('No es posible enviar el pedido sin los precios públicos.', 'error');
+      return;
+    }
+
     setIsSubmittingOrder(true);
 
     try {
@@ -2664,7 +2785,7 @@ export default function App() {
       setLastCreatedOrder(orderRecord);
 
       // 3. Construir mensaje estructurado de WhatsApp para confirmar pedido y pago
-      const cleanPhone = String(storeConfig.whatsappNumber || '9991234567').replace(/\D/g, '');
+      const cleanPhone = String(effectiveWhatsappNumber).replace(/\D/g, '');
       const waPhone = cleanPhone.length === 10 ? `52${cleanPhone}` : cleanPhone;
 
       const messageLines = [
@@ -2770,6 +2891,7 @@ export default function App() {
         showNotification('Los precios se guardaron localmente, pero no pudieron sincronizarse.', 'error');
         return;
       }
+      if (!(await loadPublicStoreData())) return;
     }
     if (hasFirebase && db && fbUser) {
       try {
@@ -2832,6 +2954,7 @@ export default function App() {
         showNotification('La configuración se guardó localmente, pero no pudo sincronizarse.', 'error');
         return;
       }
+      if (!(await loadPublicStoreData())) return;
     }
     if (hasFirebase && db && fbUser) {
       try {
@@ -3692,9 +3815,9 @@ export default function App() {
                       const isCurrent = prod.id === selectedProduct.id;
                       const isGuideOpen = expandedProductGuideId === prod.id || isCurrent;
                       const prodBase = Number(basePrices[prod.id] ?? prod.defaultBasePrice);
-                      const prodPublic = Math.round(
-                        prodBase * (1 + Number(storeConfig.markupPercent || 25) / 100)
-                      );
+                      const prodPublic =
+                        publicPrices[prod.id]?.publicPrice ??
+                        Math.round(prodBase * (1 + Number(storeConfig.markupPercent || 25) / 100));
 
                       return (
                         <div
@@ -3738,7 +3861,11 @@ export default function App() {
 
                             <div className="text-right shrink-0 flex flex-col items-end">
                               <span className="block text-sm font-extrabold text-[#626A27]">
-                                ${prodPublic}
+                                {isPublicStoreDataLoading
+                                  ? 'Cargando...'
+                                  : publicStoreDataError
+                                    ? 'N/D'
+                                    : `$${prodPublic}`}
                               </span>
                               <span className="text-[10px] text-gray-400">MXN</span>
                               <button
@@ -4146,7 +4273,11 @@ export default function App() {
                 <div className="flex justify-between text-xs text-gray-600">
                   <span>Precio unitario ({selectedProduct.model}):</span>
                   <span className="font-bold text-gray-900">
-                    ${pricing.publicUnitBase.toFixed(2)} MXN
+                    {isPublicStoreDataLoading
+                      ? 'Cargando...'
+                      : publicStoreDataError
+                        ? 'No disponible'
+                        : `$${pricing.publicUnitBase.toFixed(2)} MXN`}
                   </span>
                 </div>
                 {pricing.isXXL && (
@@ -4162,8 +4293,14 @@ export default function App() {
                 <div className="pt-2 mt-1 border-t border-gray-200 flex items-baseline justify-between">
                   <span className="text-xs font-extrabold uppercase text-gray-800">Total:</span>
                   <span className="font-brand-italic text-2xl font-extrabold text-[#626A27]">
-                    ${pricing.total.toFixed(2)}{' '}
-                    <span className="text-xs font-sans font-bold text-gray-500">MXN</span>
+                    {isPublicStoreDataLoading || publicStoreDataError ? (
+                      isPublicStoreDataLoading ? 'Cargando...' : 'No disponible'
+                    ) : (
+                      <>
+                        ${pricing.total.toFixed(2)}{' '}
+                        <span className="text-xs font-sans font-bold text-gray-500">MXN</span>
+                      </>
+                    )}
                   </span>
                 </div>
               </div>
@@ -4176,8 +4313,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleAddCurrentItem}
-                disabled={isAddingCartItem}
-                className="w-full py-3 px-4 rounded-full bg-[#626A27] hover:bg-[#51581f] disabled:opacity-60 text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                disabled={
+                  isAddingCartItem ||
+                  (Boolean(supabase) && (isPublicStoreDataLoading || publicStoreDataError))
+                }
+                className="w-full py-3 px-4 rounded-full bg-[#626A27] hover:bg-[#51581f] disabled:opacity-60 disabled:cursor-not-allowed text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Plus className="w-5 h-5 text-[#C5CE2B]" />
                 <span>
@@ -4189,7 +4329,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleOpenCheckout}
-                className="w-full py-3.5 px-4 rounded-full bg-[#986939] hover:bg-[#82582e] text-white font-extrabold text-sm shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
+                disabled={
+                  Boolean(supabase) && (isPublicStoreDataLoading || publicStoreDataError)
+                }
+                className="w-full py-3.5 px-4 rounded-full bg-[#986939] hover:bg-[#82582e] disabled:opacity-60 disabled:cursor-not-allowed text-white font-extrabold text-sm shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <MessageCircle className="w-5 h-5 text-[#C5CE2B]" />
                 <span>Cotizar envío y Pedir por WhatsApp</span>
@@ -5394,7 +5537,11 @@ export default function App() {
 
                 <button
                   type="submit"
-                  disabled={isSubmittingOrder || cartItems.length === 0}
+                  disabled={
+                    isSubmittingOrder ||
+                    cartItems.length === 0 ||
+                    (Boolean(supabase) && (isPublicStoreDataLoading || publicStoreDataError))
+                  }
                   className="w-full py-3 rounded-full bg-[#626A27] hover:bg-[#51581f] disabled:opacity-60 text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   <MessageCircle className="w-5 h-5 text-[#C5CE2B]" />
@@ -5454,17 +5601,24 @@ export default function App() {
             <span>· Playeras y Sudaderas Personalizadas</span>
           </div>
           <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
-            <a
-              href={`https://wa.me/${(() => {
-                const phone = String(storeConfig.whatsappNumber || '').replace(/\D/g, '');
-                return phone.length === 10 ? `52${phone}` : phone;
-              })()}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-bold text-[#626A27] hover:underline"
-            >
-              Pedidos y atención directa por WhatsApp: {storeConfig.whatsappNumber}
-            </a>
+            {isPublicStoreDataLoading || publicStoreDataError ? (
+              <span>
+                WhatsApp de atención:{' '}
+                {isPublicStoreDataLoading ? 'Cargando...' : 'No disponible'}
+              </span>
+            ) : (
+              <a
+                href={`https://wa.me/${(() => {
+                  const phone = String(effectiveWhatsappNumber).replace(/\D/g, '');
+                  return phone.length === 10 ? `52${phone}` : phone;
+                })()}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[#626A27] hover:underline"
+              >
+                Pedidos y atención directa por WhatsApp: {effectiveWhatsappNumber}
+              </a>
+            )}
             <div className="flex items-center gap-3">
               <a
                 href="https://www.creatuplayera.mx/terminos-y-condiciones"
