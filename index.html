@@ -11,14 +11,13 @@
   </head>
   <body>
     <div id="root"></div>
-    <script>
-      if (
-        window.location.hostname.endsWith('.github.io') &&
-        !window.location.pathname.endsWith('/dist/')
-      ) {
-        window.location.replace(new URL('./dist/', window.location.href).href);
+    <link rel="stylesheet" crossorigin href="./assets/index-9n1wRVLf.css">
+    <script type="module">
+      if (window.location.hostname.endsWith('.github.io')) {
+        import('./assets/index-DvQX6E_r.js');
+      } else {
+        import('/src/main.jsx');
       }
     </script>
-    <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
