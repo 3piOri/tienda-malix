@@ -921,7 +921,7 @@ function mapPublicPricesToProducts(rows) {
   });
 
   return rows.reduce((prices, row) => {
-    const product = productsByModel.get(normalizeProductModel(row.model));
+    const product = productsByModel.get(normalizeProductModel(row.model_key));
     const publicPrice = Number(row.public_price);
     const xxlPrice = row.xxl_price == null ? null : Number(row.xxl_price);
     if (!product || !Number.isFinite(publicPrice) || publicPrice <= 0) return prices;
