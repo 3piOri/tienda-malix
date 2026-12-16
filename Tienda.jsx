@@ -13,6 +13,7 @@ import {
   Trash2,
   Save,
   RotateCcw,
+  RefreshCw,
   Move,
   Maximize2,
   AlignCenter,
@@ -1389,9 +1390,19 @@ function SizeGuideTable({ product, compact = false }) {
 // ============================================================================
 export default function App() {
   // --- Navegación principal: 'store' | 'admin' ---
-  const [activeView, setActiveView] = useState(() =>
-    window.location.pathname.replace(/\/+$/, '') === '/admin' ? 'admin' : 'store'
-  );
+  const getViewFromLocation = () => {
+    const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+    return path === '/admin' || path.endsWith('/admin') ? 'admin' : 'store';
+  };
+  const getStorePath = () => {
+    const path = window.location.pathname.replace(/\/+$/, '');
+    const basePath = path.endsWith('/admin')
+      ? path.slice(0, -'/admin'.length)
+      : path;
+    return `${basePath || '/'}${basePath && basePath !== '/' ? '/' : ''}`;
+  };
+
+  const [activeView, setActiveView] = useState(getViewFromLocation);
 
   // --- Estado de Usuario Firebase (si está disponible) ---
   const [fbUser, setFbUser] = useState(null);
@@ -1552,14 +1563,24 @@ export default function App() {
 
   useEffect(() => {
     const syncViewFromLocation = () => {
-      setActiveView(
-        window.location.pathname.replace(/\/+$/, '') === '/admin' ? 'admin' : 'store'
-      );
+      setActiveView(getViewFromLocation());
     };
 
     window.addEventListener('popstate', syncViewFromLocation);
     return () => window.removeEventListener('popstate', syncViewFromLocation);
   }, []);
+
+  useEffect(() => {
+    if (isAdminAuthenticated && adminTab === 'prices') {
+      setDraftPrices({ ...basePrices });
+    }
+  }, [basePrices, isAdminAuthenticated, adminTab]);
+
+  useEffect(() => {
+    if (isAdminAuthenticated && adminTab === 'settings') {
+      setDraftConfig({ ...storeConfig });
+    }
+  }, [storeConfig, isAdminAuthenticated, adminTab]);
 
   const showNotification = (message, type = 'success') => {
     setToast({ message, type });
@@ -2522,6 +2543,27 @@ export default function App() {
     showNotification('Valores restaurados en el borrador. Haz clic en "Guardar Precios" para aplicar.');
   };
 
+  const handleRefreshAdminPrices = async () => {
+    try {
+      const savedPrices = await idbGetSetting('basePrices');
+      if (savedPrices) {
+        setBasePrices((prev) => ({ ...prev, ...savedPrices }));
+        setDraftPrices({ ...basePrices, ...savedPrices });
+      } else {
+        const defaults = {};
+        CATALOG_PRODUCTS.forEach((p) => {
+          defaults[p.id] = p.defaultBasePrice;
+        });
+        setBasePrices(defaults);
+        setDraftPrices(defaults);
+      }
+      showNotification('Lista de precios actualizada desde el almacenamiento.');
+    } catch (error) {
+      console.error('Error actualizando lista de precios:', error);
+      showNotification('No se pudo actualizar la lista de precios.', 'error');
+    }
+  };
+
   const handleSaveAdminSettings = async (e) => {
     e.preventDefault();
     setStoreConfig({ ...draftConfig });
@@ -2651,7 +2693,8 @@ export default function App() {
           <button
             onClick={() => {
               setActiveView('store');
-              window.history.pushState({}, '', '/');
+              window.history.pushState({}, '', getStorePath());
+              setActiveView('store');
             }}
             className="text-left focus:outline-none hover:opacity-90 transition"
           >
@@ -4416,6 +4459,14 @@ export default function App() {
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleRefreshAdminPrices}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-bold text-gray-700 hover:bg-gray-50 transition"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Actualizar</span>
+                      </button>
                       <button
                         type="button"
                         onClick={handleResetDefaultPrices}
