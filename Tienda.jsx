@@ -2898,7 +2898,37 @@ export default function App() {
                         <div>
                           <div className="flex justify-between text-xs font-semibold text-gray-700 mb-1">
                             <span>Rotación</span>
-                            <span>{imgTransform.rotation}°</span>
+                            <div className="flex items-center gap-1">
+                              <input
+                                key={imgTransform.rotation}
+                                type="number"
+                                min="-180"
+                                max="180"
+                                step="1"
+                                defaultValue={imgTransform.rotation}
+                                onChange={(e) => {
+                                  if (e.target.value === '') return;
+                                  const rotation = Number(e.target.value);
+                                  if (Number.isFinite(rotation)) {
+                                    setImgTransform((p) => ({
+                                      ...p,
+                                      rotation: Math.max(-180, Math.min(180, rotation))
+                                    }));
+                                  }
+                                }}
+                                onBlur={(e) => {
+                                  const value = e.target.value === '' ? 0 : Number(e.target.value);
+                                  const rotation = Math.max(-180, Math.min(180, Number.isFinite(value) ? value : 0));
+                                  setImgTransform((p) => ({ ...p, rotation }));
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                aria-label="Rotación de la imagen en grados"
+                                className="w-16 rounded-md border border-gray-300 px-1.5 py-0.5 text-right text-xs font-bold"
+                              />
+                              <span>°</span>
+                            </div>
                           </div>
                           <input
                             type="range"
@@ -3034,6 +3064,35 @@ export default function App() {
                           <label className="block text-[11px] font-bold text-gray-700 mb-1">
                             Rotación
                           </label>
+                          <input
+                            key={`${layer.id}-${layer.config.rotation}`}
+                            type="number"
+                            min="-180"
+                            max="180"
+                            step="1"
+                            defaultValue={layer.config.rotation}
+                            onChange={(e) => {
+                              if (e.target.value === '') return;
+                              const rotation = Number(e.target.value);
+                              if (Number.isFinite(rotation)) {
+                                updateExtraText(layer.id, {
+                                  config: {
+                                    rotation: Math.max(-180, Math.min(180, rotation))
+                                  }
+                                });
+                              }
+                            }}
+                            onBlur={(e) => {
+                              const value = e.target.value === '' ? 0 : Number(e.target.value);
+                              const rotation = Math.max(-180, Math.min(180, Number.isFinite(value) ? value : 0));
+                              updateExtraText(layer.id, { config: { rotation } });
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') e.currentTarget.blur();
+                            }}
+                            aria-label="Rotación del texto en grados"
+                            className="w-full rounded-md border border-gray-300 px-2 py-1 text-right text-xs font-bold mb-1"
+                          />
                           <input
                             type="range"
                             min="-180"
@@ -3216,7 +3275,37 @@ export default function App() {
                     <div>
                       <div className="flex justify-between text-xs font-semibold text-gray-700 mb-1">
                         <span>Ángulo</span>
-                        <span>{textConfig.rotation}°</span>
+                        <div className="flex items-center gap-1">
+                          <input
+                            key={textConfig.rotation}
+                            type="number"
+                            min="-180"
+                            max="180"
+                            step="1"
+                            defaultValue={textConfig.rotation}
+                            onChange={(e) => {
+                              if (e.target.value === '') return;
+                              const rotation = Number(e.target.value);
+                              if (Number.isFinite(rotation)) {
+                                setTextConfig((p) => ({
+                                  ...p,
+                                  rotation: Math.max(-180, Math.min(180, rotation))
+                                }));
+                              }
+                            }}
+                            onBlur={(e) => {
+                              const value = e.target.value === '' ? 0 : Number(e.target.value);
+                              const rotation = Math.max(-180, Math.min(180, Number.isFinite(value) ? value : 0));
+                              setTextConfig((p) => ({ ...p, rotation }));
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') e.currentTarget.blur();
+                            }}
+                            aria-label="Ángulo del texto en grados"
+                            className="w-16 rounded-md border border-gray-300 px-1.5 py-0.5 text-right text-xs font-bold"
+                          />
+                          <span>°</span>
+                        </div>
                       </div>
                       <input
                         type="range"
