@@ -1504,7 +1504,7 @@ export default function App() {
           x: '-120vw',
           y: 0,
           scale: 0.96,
-          zIndex: 50
+          zIndex: 10
         },
         {
           opacity: 1,
@@ -2646,7 +2646,7 @@ export default function App() {
       {/* ====================================================================
           HEADER / BARRA SUPERIOR CON IDENTIDAD EL PERRO MALIX
          ==================================================================== */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xl border-b border-[#626A27]/20 shadow-[0_8px_30px_rgba(30,32,25,0.08)]">
+      <header className="sticky top-0 z-[100] bg-white/95 backdrop-blur-xl border-b border-[#626A27]/20 shadow-[0_8px_30px_rgba(30,32,25,0.08)]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
           <button
             onClick={() => {
@@ -2655,7 +2655,7 @@ export default function App() {
             }}
             className="text-left focus:outline-none hover:opacity-90 transition"
           >
-            <MalixLogo className="h-8 sm:h-10" />
+            <MalixLogo className="h-16 sm:h-18" />
           </button>
           <div className="hidden sm:flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.16em] text-[#626A27]">
             <span className="w-2 h-2 rounded-full bg-[#C5CE2B]" />
@@ -2703,7 +2703,7 @@ export default function App() {
                   <div
                     key={number}
                     data-hero-step
-                    className="relative z-50 rounded-2xl border border-white/10 bg-white/[0.06] p-3 sm:p-4 backdrop-blur-sm"
+                    className="relative z-10 rounded-2xl border border-white/10 bg-white/[0.06] p-3 sm:p-4 backdrop-blur-sm"
                   >
                     <span className="text-[#C5CE2B] text-[10px] font-extrabold tracking-widest">
                       {number}
