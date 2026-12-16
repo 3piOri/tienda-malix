@@ -125,14 +125,20 @@ async function supabaseSaveOrder(order) {
   if (!supabase) return false;
   const { error } = await supabase
     .from('orders')
-    .upsert({
+    .insert({
       id: order.id,
       status: order.status,
       created_at: order.createdAt,
       order_data: order
-    }, { onConflict: 'id' });
+    });
   if (error) throw error;
   return true;
+}
+
+function stripAdminPin(config = {}) {
+  const safeConfig = { ...config };
+  delete safeConfig.adminPin;
+  return safeConfig;
 }
 
 async function supabaseUpdateOrderStatus(orderId, status) {
@@ -1493,8 +1499,7 @@ export default function App() {
   const [storeConfig, setStoreConfig] = useState({
     whatsappNumber: '9991234567',
     markupPercent: 25,
-    xxlExtra: 20,
-    adminPin: '1234'
+    xxlExtra: 20
   });
 
   // --- Lista de precios base editable por modelo (Admin) ---
@@ -1632,9 +1637,13 @@ export default function App() {
   }, []);
 
   // --- Estado del Panel Admin ---
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState('');
+  const [adminUser, setAdminUser] = useState(null);
+  const [isAdminAuthLoading, setIsAdminAuthLoading] = useState(Boolean(supabase));
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [isAdminLoginPending, setIsAdminLoginPending] = useState(false);
+  const [adminAuthError, setAdminAuthError] = useState('');
+  const isAdminAuthenticated = Boolean(adminUser);
   const [adminTab, setAdminTab] = useState('orders'); // 'orders' | 'prices' | 'settings'
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('Todos');
@@ -1649,6 +1658,15 @@ export default function App() {
 
     window.addEventListener('popstate', syncViewFromLocation);
     return () => window.removeEventListener('popstate', syncViewFromLocation);
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAdminUser(session?.user || null);
+      setIsAdminAuthLoading(false);
+    });
+    return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -1711,7 +1729,10 @@ export default function App() {
 
         const savedConfig = await idbGetSetting('storeConfig');
         if (savedConfig) {
-          setStoreConfig((prev) => ({ ...prev, ...savedConfig }));
+          setStoreConfig((prev) => ({ ...prev, ...stripAdminPin(savedConfig) }));
+          if (Object.prototype.hasOwnProperty.call(savedConfig, 'adminPin')) {
+            await idbSaveSetting('storeConfig', stripAdminPin(savedConfig));
+          }
         }
       } catch (err) {
         console.error('Error leyendo IndexedDB:', err);
@@ -1721,7 +1742,7 @@ export default function App() {
     loadLocalData();
 
     const loadSupabaseData = async () => {
-      if (!supabase) return;
+      if (!supabase || !adminUser) return;
       try {
         const settings = await supabaseGetSettings();
         if (settings?.basePrices) {
@@ -1729,8 +1750,12 @@ export default function App() {
           await idbSaveSetting('basePrices', settings.basePrices);
         }
         if (settings?.storeConfig) {
-          setStoreConfig((prev) => ({ ...prev, ...settings.storeConfig }));
-          await idbSaveSetting('storeConfig', settings.storeConfig);
+          const safeConfig = stripAdminPin(settings.storeConfig);
+          setStoreConfig((prev) => ({ ...prev, ...safeConfig }));
+          await idbSaveSetting('storeConfig', safeConfig);
+          if (Object.prototype.hasOwnProperty.call(settings.storeConfig, 'adminPin')) {
+            await supabaseSaveSetting('storeConfig', safeConfig);
+          }
         }
 
         if (!settings?.basePrices) {
@@ -1739,17 +1764,24 @@ export default function App() {
         }
         if (!settings?.storeConfig) {
           const localConfig = await idbGetSetting('storeConfig');
-          if (localConfig) await supabaseSaveSetting('storeConfig', localConfig);
-        }
-
-        const localOrders = await idbGetAllOrders();
-        for (const localOrder of localOrders) {
-          await supabaseSaveOrder(localOrder);
+          if (localConfig) {
+            const safeConfig = stripAdminPin(localConfig);
+            await supabaseSaveSetting('storeConfig', safeConfig);
+          }
         }
 
         const cloudOrders = await supabaseGetOrders();
-        if (cloudOrders) {
-          setOrders(cloudOrders);
+        const cloudOrderIds = new Set((cloudOrders || []).map((order) => order.id));
+        const localOrders = await idbGetAllOrders();
+        for (const localOrder of localOrders) {
+          if (!cloudOrderIds.has(localOrder.id)) {
+            await supabaseSaveOrder(localOrder);
+          }
+        }
+
+        const syncedOrders = await supabaseGetOrders();
+        if (syncedOrders) {
+          setOrders(syncedOrders);
           setDbStatus('Supabase Activa');
         }
       } catch (error) {
@@ -1757,9 +1789,9 @@ export default function App() {
       }
     };
 
-    loadSupabaseData();
+    if (adminUser) loadSupabaseData();
 
-    if (supabase) {
+    if (supabase && adminUser) {
       supabaseSettingsChannel = supabase
         .channel('store-settings-live')
         .on(
@@ -1769,7 +1801,13 @@ export default function App() {
             try {
               const settings = await supabaseGetSettings();
               if (settings?.basePrices) setBasePrices((prev) => ({ ...prev, ...settings.basePrices }));
-              if (settings?.storeConfig) setStoreConfig((prev) => ({ ...prev, ...settings.storeConfig }));
+              if (settings?.storeConfig) {
+                const safeConfig = stripAdminPin(settings.storeConfig);
+                setStoreConfig((prev) => ({ ...prev, ...safeConfig }));
+                if (Object.prototype.hasOwnProperty.call(settings.storeConfig, 'adminPin')) {
+                  await supabaseSaveSetting('storeConfig', safeConfig);
+                }
+              }
             } catch (error) {
               console.warn('No se pudo sincronizar configuración desde Supabase:', error);
             }
@@ -1818,7 +1856,7 @@ export default function App() {
               setBasePrices((prev) => ({ ...prev, ...d.data() }));
             }
             if (d.id === 'config') {
-              setStoreConfig((prev) => ({ ...prev, ...d.data() }));
+              setStoreConfig((prev) => ({ ...prev, ...stripAdminPin(d.data()) }));
             }
           });
         },
@@ -1832,7 +1870,7 @@ export default function App() {
       if (supabaseOrdersChannel) supabase.removeChannel(supabaseOrdersChannel);
       if (supabaseSettingsChannel) supabase.removeChannel(supabaseSettingsChannel);
     };
-  }, [fbUser]);
+  }, [fbUser, adminUser]);
 
   // ==========================================================================
   // 7. CÁLCULOS DERIVADOS DEL PRODUCTO, COLORES Y PRECIOS
@@ -2678,16 +2716,46 @@ export default function App() {
   // ==========================================================================
   // 11. FUNCIONES DEL PANEL ADMINISTRADOR
   // ==========================================================================
-  const handleAdminLogin = (e) => {
+  const handleAdminLogin = async (e) => {
     e.preventDefault();
-    if (pinInput === storeConfig.adminPin) {
-      setIsAdminAuthenticated(true);
-      setPinError('');
+    if (!supabase) {
+      setAdminAuthError('Supabase no está configurado para iniciar sesión.');
+      return;
+    }
+
+    setIsAdminLoginPending(true);
+    setAdminAuthError('');
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: adminEmail.trim(),
+        password: adminPassword
+      });
+      if (error) throw error;
+      setAdminPassword('');
       setDraftPrices({ ...basePrices });
       setDraftConfig({ ...storeConfig });
-    } else {
-      setPinError('PIN incorrecto. Verifica tu clave de acceso.');
+    } catch (error) {
+      console.error('Error al iniciar sesión de administrador:', error);
+      setAdminAuthError(
+        error.message === 'Invalid login credentials'
+          ? 'Correo o contraseña incorrectos.'
+          : `No se pudo iniciar sesión: ${error.message}`
+      );
+    } finally {
+      setIsAdminLoginPending(false);
     }
+  };
+
+  const handleAdminLogout = async () => {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      console.error('Error al cerrar sesión de administrador:', error);
+      showNotification(`No se pudo cerrar sesión: ${error.message}`, 'error');
+      return;
+    }
+    setAdminPassword('');
+    setAdminTab('orders');
   };
 
   const handleSaveAdminPrices = async () => {
@@ -2752,11 +2820,12 @@ export default function App() {
 
   const handleSaveAdminSettings = async (e) => {
     e.preventDefault();
-    setStoreConfig({ ...draftConfig });
-    await idbSaveSetting('storeConfig', draftConfig);
+    const safeConfig = stripAdminPin(draftConfig);
+    setStoreConfig(safeConfig);
+    await idbSaveSetting('storeConfig', safeConfig);
     if (supabase) {
       try {
-        await supabaseSaveSetting('storeConfig', draftConfig);
+        await supabaseSaveSetting('storeConfig', safeConfig);
         setDbStatus('Supabase Activa');
       } catch (error) {
         console.warn('Configuración guardada localmente; Supabase no disponible:', error);
@@ -2766,7 +2835,7 @@ export default function App() {
     }
     if (hasFirebase && db && fbUser) {
       try {
-        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'malix_settings', 'config'), draftConfig);
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'malix_settings', 'config'), safeConfig);
       } catch (e) {
         console.warn(e);
       }
@@ -4135,8 +4204,12 @@ export default function App() {
          ==================================================================== */}
       {activeView === 'admin' && (
         <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6">
-          {!isAdminAuthenticated ? (
-            /* Pantalla de acceso PIN */
+          {isAdminAuthLoading ? (
+            <div className="max-w-md mx-auto mt-10 bg-white rounded-2xl border border-[#626A27]/25 shadow-lg p-6 text-center text-sm text-gray-600">
+              Verificando sesión de administrador...
+            </div>
+          ) : !isAdminAuthenticated ? (
+            /* Pantalla de acceso con Supabase Auth */
             <div className="max-w-md mx-auto mt-10 bg-white rounded-2xl border border-[#626A27]/25 shadow-lg p-6 sm:p-8 text-center">
               <div className="w-14 h-14 rounded-2xl bg-[#626A27]/15 text-[#626A27] flex items-center justify-center mx-auto mb-4">
                 <Lock className="w-7 h-7" />
@@ -4145,29 +4218,40 @@ export default function App() {
                 Panel Administrativo
               </h2>
               <p className="text-xs text-gray-500 mt-1">
-                Ingresa tu PIN para consultar diseños originales de clientes, gestionar pedidos y
-                modificar la lista de precios base.
+                Inicia sesión para consultar diseños de clientes, gestionar pedidos y modificar
+                precios.
               </p>
 
               <form onSubmit={handleAdminLogin} className="mt-5 space-y-3">
                 <input
-                  type="password"
-                  value={pinInput}
-                  onChange={(e) => setPinInput(e.target.value)}
-                  placeholder="Ingresa PIN (ej. 1234)"
-                  className="w-full text-center tracking-widest text-lg font-bold rounded-xl border border-gray-300 px-4 py-2.5 focus:outline-none focus:border-[#626A27]"
+                  type="email"
+                  value={adminEmail}
+                  onChange={(e) => setAdminEmail(e.target.value)}
+                  placeholder="Correo electrónico"
+                  autoComplete="username"
+                  required
+                  className="w-full rounded-xl border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:border-[#626A27]"
                 />
-                {pinError && <p className="text-xs font-bold text-red-600">{pinError}</p>}
+                <input
+                  type="password"
+                  value={adminPassword}
+                  onChange={(e) => setAdminPassword(e.target.value)}
+                  placeholder="Contraseña"
+                  autoComplete="current-password"
+                  required
+                  className="w-full rounded-xl border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:border-[#626A27]"
+                />
+                {adminAuthError && (
+                  <p className="text-xs font-bold text-red-600">{adminAuthError}</p>
+                )}
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-[#626A27] hover:bg-[#51581f] text-white font-bold text-sm transition"
+                  disabled={isAdminLoginPending}
+                  className="w-full py-2.5 rounded-xl bg-[#626A27] hover:bg-[#51581f] disabled:opacity-60 text-white font-bold text-sm transition"
                 >
-                  Desbloquear Panel
+                  {isAdminLoginPending ? 'Iniciando sesión...' : 'Iniciar sesión'}
                 </button>
               </form>
-              <p className="text-[11px] text-gray-400 mt-4">
-                PIN por defecto configurado: <strong>1234</strong> (editable en Configuración).
-              </p>
             </div>
           ) : (
             /* Panel Admin Desbloqueado */
@@ -4234,9 +4318,10 @@ export default function App() {
                   </button>
 
                   <button
-                    onClick={() => setIsAdminAuthenticated(false)}
+                    onClick={handleAdminLogout}
                     className="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 transition"
                     title="Cerrar sesión Admin"
+                    aria-label="Cerrar sesión Admin"
                   >
                     <Unlock className="w-4 h-4" />
                   </button>
@@ -4829,20 +4914,6 @@ export default function App() {
                           className="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-sm font-semibold focus:outline-none focus:border-[#626A27]"
                         />
                       </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
-                        PIN de acceso al Panel Admin
-                      </label>
-                      <input
-                        type="text"
-                        value={draftConfig.adminPin || ''}
-                        onChange={(e) =>
-                          setDraftConfig((p) => ({ ...p, adminPin: e.target.value }))
-                        }
-                        className="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-sm font-semibold focus:outline-none focus:border-[#626A27]"
-                      />
                     </div>
 
                     <button

@@ -54,33 +54,42 @@ env:
 
 Ejecuta el workflow o vuelve a publicar `main`.
 
-## 5. Migrar datos existentes de IndexedDB
+## 5. Crear el usuario administrador
+
+En **Authentication > Users**, crea el usuario con el correo y la contraseña que usarás en el panel. Desactiva el registro público de usuarios: cualquier usuario autenticado tiene permisos administrativos según las políticas RLS incluidas.
+
+El acceso a `/admin` usa este inicio de sesión de Supabase Auth. No guardes el correo ni la contraseña en el código o en variables `VITE_*`.
+
+## 6. Migrar datos existentes de IndexedDB
 
 La primera carga puede conservar datos antiguos en el navegador:
 
 1. Abre la tienda local.
 2. Abre `/admin`.
-3. En **Lista de Precios Base**, pulsa **Actualizar** para leer Supabase.
-4. Si quieres conservar precios locales anteriores, pulsa **Guardar Precios**.
-5. Guarda también la configuración desde la pestaña **Configuración**.
-6. Los pedidos nuevos se guardan automáticamente en Supabase.
+3. Inicia sesión con el usuario administrador.
+4. En **Lista de Precios Base**, pulsa **Actualizar** para leer Supabase.
+5. Si quieres conservar precios locales anteriores, pulsa **Guardar Precios**.
+6. Guarda también la configuración desde la pestaña **Configuración**.
+7. Los pedidos nuevos se guardan automáticamente en Supabase.
 
-Los pedidos y precios existentes en IndexedDB se suben automáticamente a Supabase la primera vez que se conecta desde un navegador. Vuelve a abrir la tienda después de configurar las variables y confirma los datos en el panel de Supabase.
+Al iniciar sesión, los pedidos locales que aún no existan en Supabase y la configuración local se sincronizan. Confirma los datos en el panel de Supabase.
 
-## 6. Seguridad recomendada
+## 7. Seguridad y políticas RLS
 
-El esquema incluido permite operaciones públicas mediante la clave anon para que el sitio funcione sin iniciar sesión. Esto no protege el PIN administrativo contra usuarios técnicos.
+La clave `anon` se usa en el frontend y no es una credencial de administrador. El esquema configura estas políticas:
 
-Para producción seria, sustituye el PIN frontend por Supabase Auth y cambia las políticas RLS:
+- Solo usuarios autenticados pueden leer o escribir `store_settings`.
+- Solo usuarios autenticados pueden leer, actualizar o eliminar pedidos.
+- Visitantes pueden insertar pedidos.
 
-- Solo administradores autenticados pueden leer/escribir `store_settings`.
-- Solo administradores autenticados pueden actualizar/eliminar pedidos.
-- Los visitantes pueden insertar pedidos.
+Las políticas distinguen entre usuarios autenticados y visitantes, no entre roles de administrador. Por eso, desactiva el registro público y crea únicamente cuentas de confianza en **Authentication > Users**.
 
-## 7. Verificación
+Como `store_settings` no es legible por visitantes, la tienda pública no puede cargar desde Supabase los precios/configuración guardados allí. Usará los valores predeterminados del catálogo o los datos locales disponibles. Para publicar precios editables sin exponer la configuración administrativa, necesitarías una tabla o vista pública separada que contenga solo los datos que la tienda debe mostrar.
+
+## 8. Verificación
 
 1. Abre la tienda en otro navegador o equipo.
-2. Cambia un precio desde Admin.
-3. Guarda.
-4. Recarga.
-5. Confirma que el precio aparece desde el mismo proyecto Supabase.
+2. Visita `/admin` e inicia sesión con el usuario administrador.
+3. Cambia y guarda un precio; confirma que se actualiza en Supabase.
+4. Cierra sesión y confirma que el panel vuelve a pedir credenciales.
+5. Envía un pedido como visitante y confirma que aparece en Supabase.

@@ -38,25 +38,22 @@ for each row execute function public.set_updated_at();
 alter table public.store_settings enable row level security;
 alter table public.orders enable row level security;
 
--- Public site policies. The anon key is public and suitable for a site with a PIN
--- only if the database is never used to store secrets.
+-- Only authenticated users can manage settings and read/manage orders.
+-- Public visitors can still insert new orders.
 drop policy if exists "Public read settings" on public.store_settings;
-create policy "Public read settings"
-on public.store_settings for select
-to anon, authenticated
-using (true);
-
 drop policy if exists "Public write settings" on public.store_settings;
-create policy "Public write settings"
+drop policy if exists "Authenticated admins manage settings" on public.store_settings;
+create policy "Authenticated admins manage settings"
 on public.store_settings for all
-to anon, authenticated
+to authenticated
 using (true)
 with check (true);
 
 drop policy if exists "Public read orders" on public.orders;
-create policy "Public read orders"
+drop policy if exists "Authenticated admins read orders" on public.orders;
+create policy "Authenticated admins read orders"
 on public.orders for select
-to anon, authenticated
+to authenticated
 using (true);
 
 drop policy if exists "Public insert orders" on public.orders;
@@ -66,14 +63,16 @@ to anon, authenticated
 with check (true);
 
 drop policy if exists "Public update orders" on public.orders;
-create policy "Public update orders"
+drop policy if exists "Authenticated admins update orders" on public.orders;
+create policy "Authenticated admins update orders"
 on public.orders for update
-to anon, authenticated
+to authenticated
 using (true)
 with check (true);
 
 drop policy if exists "Public delete orders" on public.orders;
-create policy "Public delete orders"
+drop policy if exists "Authenticated admins delete orders" on public.orders;
+create policy "Authenticated admins delete orders"
 on public.orders for delete
-to anon, authenticated
+to authenticated
 using (true);
