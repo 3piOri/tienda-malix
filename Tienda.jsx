@@ -1392,7 +1392,8 @@ export default function App() {
   // --- Navegación principal: 'store' | 'admin' ---
   const getViewFromLocation = () => {
     const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
-    return path === '/admin' || path.endsWith('/admin') ? 'admin' : 'store';
+    const params = new URLSearchParams(window.location.search);
+    return params.has('admin') || path === '/admin' || path.endsWith('/admin') ? 'admin' : 'store';
   };
   const getStorePath = () => {
     const path = window.location.pathname.replace(/\/+$/, '');
