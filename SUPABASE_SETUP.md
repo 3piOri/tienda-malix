@@ -40,7 +40,9 @@ En GitHub abre **Settings > Secrets and variables > Actions**.
 Crea estos valores:
 
 - Variable `VITE_SUPABASE_URL` con la URL del proyecto.
-- Secret `VITE_SUPABASE_ANON_KEY` con la clave pública anon.
+- Secret `VITE_SUPABASE_ANON_KEY` con la clave pública anon/publishable.
+
+No pegues valores directamente en `.github/workflows/deploy.yml`. El workflow ya los lee por nombre desde GitHub Actions.
 
 El workflow debe usar las variables al construir la aplicación. Las variables nuevas deben quedar en `.github/workflows/deploy.yml` como:
 
