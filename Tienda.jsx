@@ -4697,17 +4697,17 @@ export default function App() {
                   </div>
 
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
+                    <table className="w-full min-w-[960px] text-left border-collapse">
                       <thead>
                         <tr className="border-b border-gray-200 text-[11px] font-extrabold uppercase text-gray-500 bg-[#FAF9F5]">
                           <th className="py-3 px-3">Modelo</th>
                           <th className="py-3 px-3">Descripción / Corte</th>
                           <th className="py-3 px-3">Composición</th>
-                          <th className="py-3 px-3 w-36">Precio Base ($ MXN)</th>
-                          <th className="py-3 px-3 text-right">
+                          <th className="py-3 px-3 min-w-[12rem]">Precio Base ($ MXN)</th>
+                          <th className="py-3 px-3 min-w-[10rem] text-right whitespace-nowrap">
                             Precio Público (+{storeConfig.markupPercent}%)
                           </th>
-                          <th className="py-3 px-3 text-right">
+                          <th className="py-3 px-3 min-w-[10rem] text-right whitespace-nowrap">
                             Precio 2XL (+${storeConfig.xxlExtra})
                           </th>
                         </tr>
@@ -4739,7 +4739,7 @@ export default function App() {
                               <td className="py-2.5 px-3 text-xs text-gray-600">
                                 {prod.composition}
                               </td>
-                              <td className="py-2.5 px-3">
+                              <td className="py-2.5 px-3 min-w-[12rem]">
                                 <div className="relative">
                                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-xs">
                                     $
@@ -4755,14 +4755,14 @@ export default function App() {
                                         [prod.id]: Number(e.target.value)
                                       }))
                                     }
-                                    className="w-full pl-6 pr-2 py-1.5 rounded-lg border border-gray-300 font-bold text-gray-900 focus:outline-none focus:border-[#626A27]"
+                                    className="w-full min-w-[9rem] pl-6 pr-2 py-2 rounded-lg border border-gray-300 font-bold text-gray-900 focus:outline-none focus:border-[#626A27]"
                                   />
                                 </div>
                               </td>
-                              <td className="py-2.5 px-3 text-right font-extrabold text-gray-900">
+                              <td className="py-2.5 px-3 min-w-[10rem] text-right font-extrabold text-gray-900 whitespace-nowrap">
                                 ${calcPublic.toFixed(2)}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-bold text-[#986939]">
+                              <td className="py-2.5 px-3 min-w-[10rem] text-right font-bold text-[#986939] whitespace-nowrap">
                                 {calc2XL ? `$${calc2XL.toFixed(2)}` : 'N/A'}
                               </td>
                             </tr>
