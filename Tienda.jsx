@@ -1557,8 +1557,8 @@ export default function App() {
 
   // --- Configuración editable de la tienda (Admin) ---
   const [storeConfig, setStoreConfig] = useState({
-    whatsappNumber: '9991234567',
-    markupPercent: 25,
+    whatsappNumber: '9993665693',
+    markupPercent: 30,
     xxlExtra: 20
   });
   const [publicPrices, setPublicPrices] = useState({});
@@ -1566,7 +1566,7 @@ export default function App() {
   const [isPublicStoreDataLoading, setIsPublicStoreDataLoading] = useState(Boolean(supabase));
   const [publicStoreDataError, setPublicStoreDataError] = useState(false);
   const effectiveWhatsappNumber =
-    publicWhatsappNumber || storeConfig.whatsappNumber || '9991234567';
+    publicWhatsappNumber || storeConfig.whatsappNumber || '9993665693';
 
   // --- Lista de precios base editable por modelo (Admin) ---
   const [basePrices, setBasePrices] = useState(() => {
@@ -2042,7 +2042,7 @@ export default function App() {
   // Cálculo de precios: Base + 25% margen + $20.00 extra si es XXL / 2XL
   const pricing = useMemo(() => {
     const base = Number(basePrices[selectedProduct.id] ?? selectedProduct.defaultBasePrice);
-    const markupMultiplier = 1 + Number(storeConfig.markupPercent || 25) / 100;
+    const markupMultiplier = 1 + Number(storeConfig.markupPercent || 30) / 100;
     const publishedPrice = publicPrices[selectedProduct.id];
     const publicUnitBase = publishedPrice?.publicPrice ?? Math.round(base * markupMultiplier);
     const isXXL = selectedSize.toUpperCase().includes('XXL') || selectedSize.toUpperCase().includes('2XL');
@@ -3810,7 +3810,7 @@ export default function App() {
                       const prodBase = Number(basePrices[prod.id] ?? prod.defaultBasePrice);
                       const prodPublic =
                         publicPrices[prod.id]?.publicPrice ??
-                        Math.round(prodBase * (1 + Number(storeConfig.markupPercent || 25) / 100));
+                        Math.round(prodBase * (1 + Number(storeConfig.markupPercent || 30) / 100));
 
                       return (
                         <div
@@ -4920,7 +4920,7 @@ export default function App() {
                         {CATALOG_PRODUCTS.map((prod) => {
                           const draftVal = Number(draftPrices[prod.id] ?? prod.defaultBasePrice);
                           const calcPublic = Math.round(
-                            draftVal * (1 + Number(storeConfig.markupPercent || 25) / 100)
+                            draftVal * (1 + Number(storeConfig.markupPercent || 30) / 100)
                           );
                           const hasXXL = prod.sizes.some((s) =>
                             s.label.toUpperCase().includes('XXL')
@@ -5009,7 +5009,7 @@ export default function App() {
                         </label>
                         <input
                           type="number"
-                          value={draftConfig.markupPercent ?? 25}
+                          value={draftConfig.markupPercent ?? 30}
                           onChange={(e) =>
                             setDraftConfig((p) => ({
                               ...p,
@@ -5089,7 +5089,7 @@ export default function App() {
                 />
               </div>
             )}
-            
+
 
             <div className="grid grid-cols-2 gap-2.5 text-xs bg-[#FAF9F5] p-3.5 rounded-xl border border-gray-200">
               <div>
