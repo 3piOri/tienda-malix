@@ -106,12 +106,13 @@ async function supabaseGetPublicStoreData() {
   if (!supabase) return null;
 
   const [pricesResult, storeInfoResult] = await Promise.all([
-    supabase.from('public_prices').select('model,public_price,xxl_price'),
+    supabase.from('public_prices').select('model_key,public_price,xxl_price'),
     supabase
       .from('public_store_info')
       .select('whatsapp_number')
       .eq('id', 1)
       .maybeSingle()
+    
   ]);
   if (pricesResult.error) throw pricesResult.error;
   if (storeInfoResult.error) throw storeInfoResult.error;
@@ -329,7 +330,7 @@ function getTextGlyphMetrics(text, fontStyle, fontWeight, fontSize, fontFamily) 
     const metrics = ctx.measureText(line);
     const glyphWidth =
       metrics.actualBoundingBoxLeft !== undefined &&
-      metrics.actualBoundingBoxRight !== undefined
+        metrics.actualBoundingBoxRight !== undefined
         ? metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight
         : metrics.width;
     width = Math.max(width, glyphWidth);
@@ -2148,13 +2149,13 @@ export default function App() {
       prev.map((layer) =>
         layer.id === id
           ? {
-              ...layer,
-              ...updates,
-              config:
-                updates.config !== undefined
-                  ? { ...layer.config, ...updates.config }
-                  : layer.config
-            }
+            ...layer,
+            ...updates,
+            config:
+              updates.config !== undefined
+                ? { ...layer.config, ...updates.config }
+                : layer.config
+          }
           : layer
       )
     );
@@ -2379,10 +2380,10 @@ export default function App() {
     const textElements = [
       customText.trim()
         ? {
-            text: customText,
-            config: textConfig,
-            element: textLayerRef.current
-          }
+          text: customText,
+          config: textConfig,
+          element: textLayerRef.current
+        }
         : null,
       ...extraTextLayers
         .filter((layer) => layer.text.trim())
@@ -2761,17 +2762,17 @@ export default function App() {
             payloadSize < 850000
               ? orderRecord
               : {
-                  ...orderRecord,
-                  originalImageDataUrl: null, // Evitar límite de 1MB de Firestore si es muy pesado; queda en IndexedDB
-                    cleanPrintDataUrl: null,
-                    items: orderRecord.items.map(
-                      ({ designSnapshot, originalImageDataUrl, cleanPrintDataUrl, ...item }) => ({
-                        ...item,
-                        hasLocalArtwork: Boolean(cleanPrintDataUrl)
-                      })
-                    ),
-                  hasLocalHighRes: true
-                };
+                ...orderRecord,
+                originalImageDataUrl: null, // Evitar límite de 1MB de Firestore si es muy pesado; queda en IndexedDB
+                cleanPrintDataUrl: null,
+                items: orderRecord.items.map(
+                  ({ designSnapshot, originalImageDataUrl, cleanPrintDataUrl, ...item }) => ({
+                    ...item,
+                    hasLocalArtwork: Boolean(cleanPrintDataUrl)
+                  })
+                ),
+                hasLocalHighRes: true
+              };
           await setDoc(
             doc(db, 'artifacts', appId, 'public', 'data', 'malix_orders', folio),
             firestoreDoc
@@ -3072,11 +3073,10 @@ export default function App() {
       {/* Notificación Toast flotante */}
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium transition-all ${
-            toast.type === 'error'
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium transition-all ${toast.type === 'error'
               ? 'bg-red-950 text-white border-red-700'
               : 'bg-[#1E2019] text-[#FAF9F5] border-[#C5CE2B]'
-          }`}
+            }`}
         >
           {toast.type === 'error' ? (
             <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
@@ -3177,33 +3177,30 @@ export default function App() {
                 <div className="grid grid-cols-3 gap-1.5 mt-3 bg-gray-200/70 p-1 rounded-xl">
                   <button
                     onClick={() => setLeftTab('imagenes')}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition ${
-                      leftTab === 'imagenes'
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition ${leftTab === 'imagenes'
                         ? 'bg-white text-[#626A27] shadow-xs'
                         : 'text-gray-600 hover:text-gray-900'
-                    }`}
+                      }`}
                   >
                     <ImageIcon className="w-4 h-4" />
                     <span>Imágenes</span>
                   </button>
                   <button
                     onClick={() => setLeftTab('texto')}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition ${
-                      leftTab === 'texto'
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition ${leftTab === 'texto'
                         ? 'bg-white text-[#626A27] shadow-xs'
                         : 'text-gray-600 hover:text-gray-900'
-                    }`}
+                      }`}
                   >
                     <Type className="w-4 h-4" />
                     <span>Texto</span>
                   </button>
                   <button
                     onClick={() => setLeftTab('productos')}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition ${
-                      leftTab === 'productos'
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition ${leftTab === 'productos'
                         ? 'bg-white text-[#626A27] shadow-xs'
                         : 'text-gray-600 hover:text-gray-900'
-                    }`}
+                      }`}
                   >
                     <Shirt className="w-4 h-4" />
                     <span>Productos</span>
@@ -3452,11 +3449,10 @@ export default function App() {
                   {extraTextLayers.map((layer, index) => (
                     <div
                       key={layer.id}
-                      className={`p-3 rounded-xl border space-y-3 ${
-                        activeExtraTextId === layer.id
+                      className={`p-3 rounded-xl border space-y-3 ${activeExtraTextId === layer.id
                           ? 'border-[#626A27] bg-[#626A27]/5'
                           : 'border-gray-200 bg-white'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <strong className="text-xs uppercase text-gray-700">
@@ -3618,11 +3614,10 @@ export default function App() {
                               }));
                               setActiveLayer('text');
                             }}
-                            className={`flex items-center justify-between px-3 py-2 rounded-xl border text-left transition ${
-                              isSelected
+                            className={`flex items-center justify-between px-3 py-2 rounded-xl border text-left transition ${isSelected
                                 ? 'border-[#626A27] bg-[#626A27]/10 text-[#1E2019]'
                                 : 'border-gray-200 hover:border-gray-300 bg-white'
-                            }`}
+                              }`}
                           >
                             <span
                               style={{
@@ -3662,11 +3657,10 @@ export default function App() {
                           key={hex}
                           type="button"
                           onClick={() => setTextConfig((p) => ({ ...p, color: hex }))}
-                          className={`w-7 h-7 rounded-full border transition ${
-                            textConfig.color === hex
+                          className={`w-7 h-7 rounded-full border transition ${textConfig.color === hex
                               ? 'ring-2 ring-offset-2 ring-[#626A27] scale-110'
                               : 'border-gray-300'
-                          }`}
+                            }`}
                           style={{ backgroundColor: hex }}
                         />
                       ))}
@@ -3797,11 +3791,10 @@ export default function App() {
                           key={cat}
                           type="button"
                           onClick={() => setProductFilter(cat)}
-                          className={`px-2.5 py-1 rounded-full text-xs font-bold transition ${
-                            productFilter === cat
+                          className={`px-2.5 py-1 rounded-full text-xs font-bold transition ${productFilter === cat
                               ? 'bg-[#626A27] text-white'
                               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                          }`}
+                            }`}
                         >
                           {cat}
                         </button>
@@ -3822,11 +3815,10 @@ export default function App() {
                       return (
                         <div
                           key={prod.id}
-                          className={`rounded-xl border transition overflow-hidden ${
-                            isCurrent
+                          className={`rounded-xl border transition overflow-hidden ${isCurrent
                               ? 'border-[#626A27] bg-[#626A27]/6 ring-1 ring-[#626A27]'
                               : 'border-gray-200 hover:border-[#626A27]/50 bg-white'
-                          }`}
+                            }`}
                         >
                           <div
                             onClick={() => setSelectedProductId(prod.id)}
@@ -3948,11 +3940,10 @@ export default function App() {
                       key={sideOption}
                       type="button"
                       onClick={() => setPrintSide(sideOption)}
-                      className={`px-4 py-1.5 rounded-md text-xs font-extrabold transition ${
-                        printSide === sideOption
+                      className={`px-4 py-1.5 rounded-md text-xs font-extrabold transition ${printSide === sideOption
                           ? 'bg-[#626A27] text-white shadow-xs'
                           : 'text-gray-700 hover:text-black'
-                      }`}
+                        }`}
                     >
                       {sideOption}
                     </button>
@@ -4027,11 +4018,10 @@ export default function App() {
                           width: `${imgTransform.scale}%`,
                           transform: `translate(-50%, -50%) rotate(${imgTransform.rotation}deg)`
                         }}
-                        className={`absolute cursor-grab active:cursor-grabbing select-none ${
-                          draggingTarget === 'image'
+                        className={`absolute cursor-grab active:cursor-grabbing select-none ${draggingTarget === 'image'
                             ? 'ring-1 ring-[#C5CE2B]'
                             : ''
-                        }`}
+                          }`}
                       >
                         <img
                           src={uploadedImage.dataUrl}
@@ -4065,11 +4055,10 @@ export default function App() {
                           fontSize: `${textConfig.size}px`,
                           lineHeight: 1.15
                         }}
-                        className={`absolute whitespace-pre-wrap text-center cursor-grab active:cursor-grabbing select-none px-1 ${
-                          draggingTarget === 'text' && !activeExtraTextId
+                        className={`absolute whitespace-pre-wrap text-center cursor-grab active:cursor-grabbing select-none px-1 ${draggingTarget === 'text' && !activeExtraTextId
                             ? 'ring-1 ring-[#C5CE2B]'
                             : ''
-                        }`}
+                          }`}
                       >
                         {customText}
                       </div>
@@ -4100,11 +4089,10 @@ export default function App() {
                           fontSize: `${layer.config.size}px`,
                           lineHeight: 1.15
                         }}
-                        className={`absolute whitespace-pre-wrap text-center cursor-grab active:cursor-grabbing select-none px-1 ${
-                          draggingTarget === 'text' && activeExtraTextId === layer.id
+                        className={`absolute whitespace-pre-wrap text-center cursor-grab active:cursor-grabbing select-none px-1 ${draggingTarget === 'text' && activeExtraTextId === layer.id
                             ? 'ring-1 ring-[#C5CE2B]'
                             : ''
-                        }`}
+                          }`}
                       >
                         {layer.text}
                       </div>
@@ -4114,16 +4102,16 @@ export default function App() {
                     {!uploadedImage &&
                       !customText.trim() &&
                       extraTextLayers.every((layer) => !layer.text.trim()) && (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-center p-2 pointer-events-none">
-                        <span className="text-[11px] font-bold px-2 py-1 rounded bg-white/85 text-gray-700 shadow-2xs">
-                          Área de impresión
-                          <br />
-                          {printSide === 'Frente'
-                            ? selectedProduct.printAreaFront
-                            : selectedProduct.printAreaBack}
-                        </span>
-                      </div>
-                    )}
+                        <div className="w-full h-full flex flex-col items-center justify-center text-center p-2 pointer-events-none">
+                          <span className="text-[11px] font-bold px-2 py-1 rounded bg-white/85 text-gray-700 shadow-2xs">
+                            Área de impresión
+                            <br />
+                            {printSide === 'Frente'
+                              ? selectedProduct.printAreaFront
+                              : selectedProduct.printAreaBack}
+                          </span>
+                        </div>
+                      )}
                   </div>
                 </div>
               </div>
@@ -4159,18 +4147,16 @@ export default function App() {
                         type="button"
                         onClick={() => setSelectedColorId(col.id)}
                         title={col.name}
-                        className={`w-9 h-9 rounded-full mx-auto flex items-center justify-center transition-transform focus:outline-none ${
-                          isSelected
+                        className={`w-9 h-9 rounded-full mx-auto flex items-center justify-center transition-transform focus:outline-none ${isSelected
                             ? 'ring-2 ring-offset-2 ring-[#626A27] scale-110 shadow-sm'
                             : 'border border-gray-300/90 hover:scale-105'
-                        }`}
+                          }`}
                         style={{ backgroundColor: col.hex }}
                       >
                         {isSelected && (
                           <X
-                            className={`w-4 h-4 stroke-[3] ${
-                              col.isLight ? 'text-[#1E2019]' : 'text-white'
-                            }`}
+                            className={`w-4 h-4 stroke-[3] ${col.isLight ? 'text-[#1E2019]' : 'text-white'
+                              }`}
                           />
                         )}
                       </button>
@@ -4206,27 +4192,24 @@ export default function App() {
                         key={s.label}
                         type="button"
                         onClick={() => setSelectedSize(s.label)}
-                        className={`py-2 px-2 rounded-xl border text-xs font-bold transition flex flex-col items-center justify-center ${
-                          active
+                        className={`py-2 px-2 rounded-xl border text-xs font-bold transition flex flex-col items-center justify-center ${active
                             ? 'bg-[#626A27] text-white border-[#626A27] shadow-xs'
                             : 'bg-white text-gray-800 border-gray-200 hover:border-[#626A27]/50'
-                        }`}
+                          }`}
                       >
                         <span>{s.label}</span>
                         {s.age && (
                           <span
-                            className={`text-[9px] font-bold ${
-                              active ? 'text-white/90' : 'text-gray-500'
-                            }`}
+                            className={`text-[9px] font-bold ${active ? 'text-white/90' : 'text-gray-500'
+                              }`}
                           >
                             {s.age}
                           </span>
                         )}
                         {is2XL && (
                           <span
-                            className={`text-[10px] font-extrabold ${
-                              active ? 'text-[#C5CE2B]' : 'text-[#986939]'
-                            }`}
+                            className={`text-[10px] font-extrabold ${active ? 'text-[#C5CE2B]' : 'text-[#986939]'
+                              }`}
                           >
                             +${storeConfig.xxlExtra}
                           </span>
@@ -4420,11 +4403,10 @@ export default function App() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => setAdminTab('orders')}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${
-                      adminTab === 'orders'
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${adminTab === 'orders'
                         ? 'bg-[#626A27] text-white'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     <ShoppingBag className="w-4 h-4" />
                     <span>Pedidos ({orders.length})</span>
@@ -4435,11 +4417,10 @@ export default function App() {
                       setAdminTab('prices');
                       setDraftPrices({ ...basePrices });
                     }}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${
-                      adminTab === 'prices'
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${adminTab === 'prices'
                         ? 'bg-[#626A27] text-white'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     <DollarSign className="w-4 h-4" />
                     <span>Lista de Precios Base</span>
@@ -4450,11 +4431,10 @@ export default function App() {
                       setAdminTab('settings');
                       setDraftConfig({ ...storeConfig });
                     }}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${
-                      adminTab === 'settings'
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${adminTab === 'settings'
                         ? 'bg-[#626A27] text-white'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     <Settings className="w-4 h-4" />
                     <span>Configuración</span>
@@ -4521,11 +4501,10 @@ export default function App() {
                             <div
                               key={ord.id}
                               onClick={() => setSelectedOrderDetail(ord)}
-                              className={`p-3.5 rounded-xl border cursor-pointer transition flex items-center justify-between gap-3 ${
-                                isSelected
+                              className={`p-3.5 rounded-xl border cursor-pointer transition flex items-center justify-between gap-3 ${isSelected
                                   ? 'border-[#626A27] bg-[#626A27]/8 ring-1 ring-[#626A27]'
                                   : 'border-gray-200 hover:border-[#626A27]/50 bg-white'
-                              }`}
+                                }`}
                             >
                               <div className="flex items-center gap-3 min-w-0">
                                 {/* Miniatura del arte limpio (sin playera) */}
@@ -4547,15 +4526,14 @@ export default function App() {
                                       {ord.folio}
                                     </span>
                                     <span
-                                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                                        ord.status === 'Pagado'
+                                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${ord.status === 'Pagado'
                                           ? 'bg-emerald-100 text-emerald-800'
                                           : ord.status === 'En producción'
-                                          ? 'bg-amber-100 text-amber-800'
-                                          : ord.status === 'Enviado'
-                                          ? 'bg-blue-100 text-blue-800'
-                                          : 'bg-gray-200 text-gray-800'
-                                      }`}
+                                            ? 'bg-amber-100 text-amber-800'
+                                            : ord.status === 'Enviado'
+                                              ? 'bg-blue-100 text-blue-800'
+                                              : 'bg-gray-200 text-gray-800'
+                                        }`}
                                     >
                                       {ord.status}
                                     </span>
@@ -4637,11 +4615,10 @@ export default function App() {
                                   onClick={() =>
                                     handleUpdateOrderStatus(selectedOrderDetail.id, st)
                                   }
-                                  className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition ${
-                                    selectedOrderDetail.status === st
+                                  className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition ${selectedOrderDetail.status === st
                                       ? 'bg-[#626A27] text-white border-[#626A27]'
                                       : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
-                                  }`}
+                                    }`}
                                 >
                                   {st}
                                 </button>
@@ -4860,8 +4837,7 @@ export default function App() {
                                   onClick={() =>
                                     downloadDataUrl(
                                       selectedOrderDetail.originalImageDataUrl,
-                                      `${selectedOrderDetail.folio}_ORIGINAL_${
-                                        selectedOrderDetail.originalImageName || 'imagen.png'
+                                      `${selectedOrderDetail.folio}_ORIGINAL_${selectedOrderDetail.originalImageName || 'imagen.png'
                                       }`
                                     )
                                   }
@@ -5113,6 +5089,7 @@ export default function App() {
                 />
               </div>
             )}
+            
 
             <div className="grid grid-cols-2 gap-2.5 text-xs bg-[#FAF9F5] p-3.5 rounded-xl border border-gray-200">
               <div>
@@ -5325,11 +5302,10 @@ export default function App() {
                     {DELIVERY_SERVICES.map((service) => (
                       <label
                         key={service.id}
-                        className={`cursor-pointer rounded-xl border p-3.5 transition ${
-                          deliveryService === service.id
+                        className={`cursor-pointer rounded-xl border p-3.5 transition ${deliveryService === service.id
                             ? 'border-[#626A27] bg-[#626A27]/10'
                             : 'border-gray-200 hover:border-[#626A27]/50'
-                        }`}
+                          }`}
                       >
                         <input
                           type="radio"
